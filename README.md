@@ -9,7 +9,7 @@ The stacks fall into two unrelated groups:
 | Group | Services | Purpose |
 |---|---|---|
 | [Home Media Server](#home-media-server) | qBittorrent, Jackett, FlareSolverr, Gluetun, Radarr, Sonarr, Seerr, File Browser, Tailscale | Acquire, organise, and stream media |
-| [Other Services](#other-services) | SwarmUI, ComfyUI | Everything unrelated to the media server |
+| [Other Services](#other-services) | Home Assistant, SwarmUI, ComfyUI | Everything unrelated to the media server |
 
 Shared setup, update, and security guidance is in
 [Common operations](#common-operations).
@@ -125,8 +125,47 @@ service only gets its own top-level section if it grows large enough to need one
 
 | Service | Folder | Image | Local URL | Purpose |
 |---|---|---|---|---|
+| Home Assistant | [homeassistant](homeassistant/docker-compose.yml) | `ghcr.io/home-assistant/home-assistant:stable` | http://localhost:8123 | Home automation |
 | SwarmUI | [swarmui](swarmui/docker-compose.yml) | built from source | http://localhost:7801 | **Primary image generation and editing UI** |
 | ComfyUI | [comfyui](comfyui/docker-compose.yml) | `mmartial/comfyui-nvidia-docker` | http://localhost:8188 | Node-graph editor for custom workflows |
+
+### Home Assistant
+
+Start Home Assistant using the existing Docker Desktop Linux-container backend:
+
+```powershell
+cd C:\Users\devra\docker\homeassistant
+docker compose up -d
+```
+
+Open http://localhost:8123 and complete onboarding to create your administrator
+account. Configuration, credentials, automations, and the database persist in
+`homeassistant/config/`, which is gitignored. Back up this folder while the container
+is stopped. The timezone defaults to `Asia/Kolkata`.
+
+The container restarts automatically when Docker starts unless explicitly stopped.
+Enable Docker Desktop to start when you sign in to Windows for automatic startup.
+Port 8123 is published on the host, so LAN clients can use
+`http://<Windows-PC-IP>:8123` if Windows Firewall permits it. Do not forward this port
+on your router. No Tailscale route is configured for this service.
+
+This is a best-effort Docker Desktop deployment, not the officially supported Linux
+Docker Engine setup. Bridge networking is used rather than host networking:
+multicast/mDNS/SSDP discovery may not reach LAN devices, so configure integrations
+by IP address where supported. Bluetooth, USB radios, and Matter/Thread may require
+additional networking or hardware passthrough and are not configured here.
+Home Assistant Container does not include Supervisor or the add-on/app store.
+See the [official container installation guide](https://www.home-assistant.io/installation/linux/#install-home-assistant-container)
+for platform requirements.
+
+If HACS setup fails with `could_not_register` and the logs report
+`Got more than 8190 bytes when reading`, GitHub's response headers exceed the
+HTTP client's limit. The local HACS 2.0.5 installation uses
+`aiohttp_client.async_create_clientsession(self.hass, max_field_size=32768)`
+for its GitHub device authorization session in
+`homeassistant/config/custom_components/hacs/config_flow.py`. TLS verification
+remains enabled. This local workaround is in gitignored runtime data and may be
+overwritten by reinstalling or updating HACS; prefer an upstream fix when available.
 
 ### Image generation
 
@@ -141,9 +180,10 @@ appears in both and the 16 GB of FLUX weights is stored once.
 | Port | Service |
 |---|---|
 | 7801 | SwarmUI |
+| 8123 | Home Assistant |
 | 8188 | ComfyUI |
 
-Points that differ from the media services:
+Image-generation services differ from the media services:
 
 - **Both are bound to `127.0.0.1`, not `0.0.0.0`.** Neither has authentication, so
   neither is published to the tailnet. Add them to
@@ -263,6 +303,7 @@ docker/
 ├── Update_Docker_Images.bat   # pull + recreate every service
 ├── comfyui/                   # ComfyUI + FLUX.1-dev, shared models folder
 ├── filebrowser/
+├── homeassistant/             # home automation, persistent config/
 ├── jackett/                   # gluetun + jackett + flaresolverr
 ├── qbittorrent/               # incl. reset-qbittorrent-config.bat
 ├── radarr/
@@ -272,7 +313,6 @@ docker/
 └── tailscale/
 ```
 
-Each media service folder holds a `docker-compose.yml` and a `config/` directory that
+Each media service folder and `homeassistant/` holds a `docker-compose.yml` and a `config/` directory that
 is bind-mounted into the container. Those `config/` directories are the ones worth
 backing up, along with `comfyui/basedir/` and `swarmui/Output/`.
-

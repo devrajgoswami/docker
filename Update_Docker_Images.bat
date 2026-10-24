@@ -75,6 +75,15 @@ echo ------------------------------
 
 REM ----- Non media-server services -----
 
+echo Updating homeassistant
+cd /d "..\homeassistant"
+docker compose pull
+if errorlevel 1 exit /b 1
+docker compose up -d
+if errorlevel 1 exit /b 1
+echo homeassistant updated successfully.
+echo ------------------------------
+
 echo Updating swarmui
 cd /d "..\swarmui"
 REM SwarmUI builds from its own source checkout rather than a published image.
