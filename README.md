@@ -29,7 +29,7 @@ Remote access is handled by Tailscale — no ports are forwarded on the router.
 
 | Service | Folder | Image | Local URL | Purpose |
 |---|---|---|---|---|
-| Jellyfin | native install (no compose file) | — | http://localhost:8096 | Media server (NVIDIA hardware transcoding) |
+| Jellyfin | native install (no compose file) | — | http://localhost:8096; https://localhost:8920 | Media server (NVIDIA hardware transcoding) |
 | qBittorrent | [qbittorrent](qbittorrent/docker-compose.yml) | `qbittorrentofficial/qbittorrent-nox` | http://localhost:8080 | Torrent client |
 | Jackett | [jackett](jackett/docker-compose.yml) | `lscr.io/linuxserver/jackett` | http://localhost:9117 | Indexer proxy (behind VPN) |
 | FlareSolverr | [jackett](jackett/docker-compose.yml) | `ghcr.io/flaresolverr/flaresolverr` | http://localhost:8191 | Cloudflare challenge solver (behind VPN) |
@@ -51,6 +51,7 @@ Remote access is handled by Tailscale — no ports are forwarded on the router.
 | 8080 | qBittorrent Web UI |
 | 8082 | File Browser |
 | 8096 | Jellyfin |
+| 8920 | Jellyfin HTTPS |
 | 8191 | FlareSolverr |
 | 8989 | Sonarr |
 | 9117 | Jackett |
@@ -98,6 +99,42 @@ two containers lose connectivity entirely (fail-closed).
 
 Because Jackett runs on Gluetun's network namespace, Radarr and Sonarr must reach it
 via the host (`http://host.docker.internal:9117`), not by container name.
+
+### Local Jellyfin HTTPS
+
+On this PC, open Jellyfin securely at <https://localhost:8920>. Jellyfin uses a
+locally generated mkcert certificate; only this Windows user trusts its local CA.
+The certificate covers `localhost`, `127.0.0.1`, and `::1`, not the PC's LAN IP or
+Tailscale hostname.
+Keep `%LOCALAPPDATA%\mkcert\rootCA-key.pem` private; it can issue certificates
+trusted by this Windows user.
+
+To recreate the certificate if it expires:
+
+```powershell
+winget install --id FiloSottile.mkcert --exact
+mkcert -install
+$certDir = Join-Path $env:LOCALAPPDATA 'Jellyfin\certs'
+New-Item -ItemType Directory -Force $certDir | Out-Null
+Set-Location $certDir
+mkcert -pkcs12 -p12-file localhost.pfx localhost 127.0.0.1 ::1
+```
+
+In Jellyfin, configure **Dashboard → Networking** with HTTPS enabled, certificate
+path `%LOCALAPPDATA%\Jellyfin\certs\localhost.pfx`, certificate password `changeit`,
+and HTTPS port `8920`. Keep HTTP enabled on `8096` and **Require HTTPS** off: the
+Tailscale proxy and other devices using HTTP continue to connect on `8096`.
+Restart Jellyfin after replacing the certificate. mkcert reports Firefox trust
+integration is unavailable on this platform; use a browser that trusts the Windows
+user certificate store or configure Firefox to trust the mkcert CA separately.
+
+The current Windows Firewall rule allows inbound Jellyfin traffic on any TCP port
+from any remote address on Private and Public profiles. Thus port `8920` is also
+reachable from the LAN, but its localhost certificate is not trusted by other
+devices. Continue using `http://<pc-ip>:8096` from those devices unless you
+deliberately configure certificate trust and a matching hostname for them. No
+router port forwarding is configured. The certificate subject also contains local
+machine/account metadata, which LAN clients can inspect.
 
 ### Remote access
 
