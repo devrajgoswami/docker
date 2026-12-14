@@ -106,5 +106,8 @@ docker compose up -d
 echo comfyui updated successfully.
 echo ------------------------------
 
+docker stop swarmui
+docker stop comfyui
+
 docker image prune -f
 pause
